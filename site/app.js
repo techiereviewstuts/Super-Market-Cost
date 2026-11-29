@@ -86,7 +86,28 @@ function render() {
   if (stale) sb.textContent = lastSync ? `⚠️ Έχεις ${Math.floor((Date.now() - lastSync) / 86400000)} ημέρες χωρίς αντίγραφο στο Google Drive — πάτα για συγχρονισμό` : '⚠️ Δεν έχει γίνει ποτέ αντίγραφο στο Google Drive — πάτα για συγχρονισμό';
   $('#syncState').textContent = gState();
 }
-$('#repBanner').onclick = e => { const k = e.currentTarget.dataset.k; localStorage.setItem('sm_rep_seen', k); repKey = k; showTab('report'); };
+/* Popup αλλαγής μήνα: σύγκριση προηγούμενου μήνα με τον προ-προηγούμενο */
+function monthPopup() {
+  const now = new Date();
+  const pv = new Date(now.getFullYear(), now.getMonth() - 1, 1), pk = `${pv.getFullYear()}-${pad(pv.getMonth() + 1)}`;
+  if (localStorage.getItem('sm_cele_seen') === pk) return;
+  if (!db.entries.some(e => e.date.startsWith(pk))) return;
+  const bf = new Date(now.getFullYear(), now.getMonth() - 2, 1), bk = `${bf.getFullYear()}-${pad(bf.getMonth() + 1)}`;
+  const tot = monthTotal(pk), before = monthTotal(bk), hasBefore = db.entries.some(e => e.date.startsWith(bk));
+  const diff = Math.round((tot - before) * 100) / 100;
+  let em, title, cls = '', amt = '', txt;
+  if (!hasBefore) { em = '📊'; title = `Ο ${monthName(pk)} έκλεισε`; amt = eur(tot); txt = 'Συνολικά έξοδα του μήνα. Καλή συνέχεια! 💪'; }
+  else if (Math.abs(diff) < 0.005) { em = '😐'; title = 'Ίδια έξοδα με τον προηγούμενο μήνα'; amt = eur(tot); txt = `Ο ${monthName(pk)} έκλεισε ακριβώς όσο και ο ${monthName(bk)}.`; }
+  else if (diff < 0) { em = '🎉🥳👏'; title = 'Μπράβο!'; cls = 'good'; amt = `−${eur(-diff)}`; txt = `Ξόδεψες ${eur(-diff)} λιγότερα τον ${monthName(pk)} (${eur(tot)}) από τον ${monthName(bk)} (${eur(before)}). Συνέχισε έτσι! 💚`; }
+  else { em = '😬💸'; title = 'Πρόσεχε λίγο…'; cls = 'bad'; amt = `+${eur(diff)}`; txt = `Ξόδεψες ${eur(diff)} περισσότερα τον ${monthName(pk)} (${eur(tot)}) από τον ${monthName(bk)} (${eur(before)}). Αυτό τον μήνα μπορείς καλύτερα! 💪`; }
+  $('#mEm').textContent = em; $('#mTitle').textContent = title; $('#mTxt').textContent = txt;
+  const a = $('#mAmt'); a.textContent = amt; a.className = 'amt ' + cls;
+  const d = $('#dlgMonth'); if (!d.open) d.showModal();
+  $('#mOk').onclick = () => { localStorage.setItem('sm_cele_seen', pk); d.close(); };
+  d.oncancel = () => localStorage.setItem('sm_cele_seen', pk);
+}
+setTimeout(monthPopup, 600);
+$('#repBanner').onclick =e => { const k = e.currentTarget.dataset.k; localStorage.setItem('sm_rep_seen', k); repKey = k; showTab('report'); };
 $('#syncBanner').onclick = () => { toast('Συγχρονισμός…'); backupNow(true).then(() => toast('Το αντίγραφο ολοκληρώθηκε ✔')).catch(e => toast(e.message || e)); };
 function listHtml(arr, withDelete = false) {
   if (!arr.length) return '<li class="empty">Δεν υπάρχουν καταχωρήσεις ακόμα</li>';
